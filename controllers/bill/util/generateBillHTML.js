@@ -287,10 +287,13 @@ const renderRetailerAndBillDetails = (
                       </tr>`
     : ""
   }
-                      <tr>
+                                          ${order?.paymentMode || bill?.paymentMode
+    ? `<tr>
                         <td style="font-size:9px;">Payment Mode</td>
-                        <td style="font-size:9px;">: ${escapeHtml(bill?.paymentMode || "")}</td>
-                      </tr>
+                        <td style="font-size:9px;">: ${escapeHtml(order?.paymentMode || bill?.paymentMode)}</td>
+                      </tr>`
+    : ""
+  }
                       <tr>
                         <td style="font-size:9px;">Sales Man</td>
                         <td style="font-size:9px;">: ${escapeHtml(salesman?.name || "")}${salesman?.empId ? ` (${escapeHtml(salesman.empId)})` : ""}</td>
@@ -303,10 +306,10 @@ const renderRetailerAndBillDetails = (
                         <td style="font-size:9px;">Status</td>
                         <td style="font-size:9px;">: ${escapeHtml(getStatusLabel(bill?.status))}</td>
                       </tr>
-                      ${bill?.motorVehicleNo || bill?.loadSheetId?.vehicleId?.vehicle_no
+                                   ${bill?.vehicleNumber || bill?.loadSheetId?.vehicleId?.vehicle_no
     ? `<tr>
                         <td style="font-size:9px;">Vehicle No.</td>
-                        <td style="font-size:9px;">: ${escapeHtml(bill?.motorVehicleNo || bill?.loadSheetId?.vehicleId?.vehicle_no)}</td>
+                        <td style="font-size:9px;">: ${escapeHtml(bill?.vehicleNumber || bill?.loadSheetId?.vehicleId?.vehicle_no)}</td>
                       </tr>`
     : ""
   }
