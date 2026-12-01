@@ -60,7 +60,7 @@ const getExistingGstRates = (item) => {
 exports.recalculateOrderEntry = async (req, res) => {
   try {
     const { orderEntryId } = req.params;
-   
+
 
     // ========================================================
     // VALIDATE ID
@@ -134,38 +134,50 @@ exports.recalculateOrderEntry = async (req, res) => {
           // ----------------------------------------------------
           // DISTRIBUTOR DISCOUNT
           // ----------------------------------------------------
+          const distributorDiscUnit = String(
+            item.distributorDiscUnit || "amount"
+          ).toLowerCase();
 
-          const distributorDiscUnit =
-            String(
-              item.distributorDiscUnit ||
-                "amount"
-            ).toLowerCase();
+          const isPercent = ["percent", "percentage", "%"].includes(distributorDiscUnit);
 
-          let distributorDiscount =
-            round2(
-              num(item.distributorDisc)
+          const qty = num(item.oderQty);
+
+          // Discount implied by the stored taxable amount
+          const storedGap = round2(grossAmount - schemeDiscount - num(item.taxableAmt));
+
+          let enteredDisc = round2(item.distributorDisc); // value to SAVE
+          let distributorDiscount = 0; // rupee value, for calculation only
+
+          if (isPercent) {
+            const matchesAsPercent = !isDifferent(
+              storedGap,
+              (grossAmount * enteredDisc) / 100
             );
+            const matchesAsAmount = !isDifferent(storedGap, enteredDisc);
 
-          // If stored as percentage
-          if (
-            distributorDiscUnit === "percent" ||
-            distributorDiscUnit === "percentage" ||
-            distributorDiscUnit === "%"
-          ) {
-            distributorDiscount = round2(
-              (grossAmount *
-                num(item.distributorDisc)) /
-                100
-            );
+            // Repair: a rupee amount was saved in the percentage field
+            const isCorrupted =
+              grossAmount > 0 &&
+              (Math.abs(enteredDisc) > 100 || (!matchesAsPercent && matchesAsAmount));
+
+            if (isCorrupted) {
+              enteredDisc = round2((enteredDisc / grossAmount) * 100);
+            }
+
+            distributorDiscount = round2((grossAmount * enteredDisc) / 100);
+          } else {
+            // Amount mode: follow per-piece if the stored taxable shows it
+            const isPerPiece = !isDifferent(storedGap, enteredDisc * qty);
+
+            distributorDiscount = round2(isPerPiece ? enteredDisc * qty : enteredDisc);
           }
-
           // ----------------------------------------------------
           // TOTAL DISCOUNT
           // ----------------------------------------------------
 
           const totalLineDiscount = round2(
             schemeDiscount +
-              distributorDiscount
+            distributorDiscount
           );
 
           // ----------------------------------------------------
@@ -176,7 +188,7 @@ exports.recalculateOrderEntry = async (req, res) => {
             Math.max(
               0,
               grossAmount -
-                totalLineDiscount
+              totalLineDiscount
             )
           );
 
@@ -200,19 +212,19 @@ exports.recalculateOrderEntry = async (req, res) => {
             cgst = round2(
               (taxableAmount *
                 gstRates.cgstRate) /
-                100
+              100
             );
 
             sgst = round2(
               (taxableAmount *
                 gstRates.sgstRate) /
-                100
+              100
             );
 
             igst = round2(
               (taxableAmount *
                 gstRates.igstRate) /
-                100
+              100
             );
           }
 
@@ -222,9 +234,9 @@ exports.recalculateOrderEntry = async (req, res) => {
 
           const netAmount = round2(
             taxableAmount +
-              cgst +
-              sgst +
-              igst
+            cgst +
+            sgst +
+            igst
           );
 
           // ----------------------------------------------------
@@ -264,20 +276,6 @@ exports.recalculateOrderEntry = async (req, res) => {
               field: "schemeDisc",
               stored: item.schemeDisc,
               calculated: schemeDiscount,
-            },
-
-            {
-              field: "distributorDisc",
-              stored:
-                distributorDiscUnit ===
-                  "percent" ||
-                distributorDiscUnit ===
-                  "percentage" ||
-                distributorDiscUnit === "%"
-                  ? distributorDiscount
-                  : item.distributorDisc,
-              calculated:
-                distributorDiscount,
             },
 
             {
@@ -336,10 +334,10 @@ exports.recalculateOrderEntry = async (req, res) => {
                     stored
                   ),
                   calculated,
-                    calculated,
+                  calculated,
                   difference: round2(
                     num(stored) -
-                      calculated
+                    calculated
                   ),
                 });
               }
@@ -350,43 +348,17 @@ exports.recalculateOrderEntry = async (req, res) => {
           // RETURN CALCULATED ITEM
           // ----------------------------------------------------
 
+          // distributorDisc and distributorDiscUnit are NOT overwritten
           return {
-            ...item.toObject
-              ? item.toObject()
-              : item,
+            ...(item.toObject ? item.toObject() : item),
 
-            grossAmt:
-              grossAmount,
-
-            schemeDisc:
-              schemeDiscount,
-
-            // Important:
-            // Store actual amount after correction
-            distributorDisc:
-              distributorDiscount,
-
-            taxableAmt:
-              taxableAmount,
-
-            totalCGST:
-              cgst,
-
-            totalSGST:
-              sgst,
-
-            totalIGST:
-              igst,
-
-            netAmt:
-              netAmount,
-
-            totalDiscountAmount:
-              totalLineDiscount,
-
-            // Preserve original percentage
-            totalDiscountPercentage:
-              item.totalDiscountPercentage,
+            grossAmt: grossAmount,
+            schemeDisc: schemeDiscount,
+            taxableAmt: taxableAmount,
+            totalCGST: cgst,
+            totalSGST: sgst,
+            totalIGST: igst,
+            netAmt: netAmount,
           };
         }
       );
@@ -446,25 +418,25 @@ exports.recalculateOrderEntry = async (req, res) => {
     const freightGST = round2(
       (freightCharges *
         FREIGHT_GST_RATE) /
-        100
+      100
     );
 
     const deliveryGST = round2(
       (deliveryCharges *
         DELIVERY_GST_RATE) /
-        100
+      100
     );
 
     const handlingGST = round2(
       (handlingCharges *
         HANDLING_GST_RATE) /
-        100
+      100
     );
 
     const totalChargesGST = round2(
       freightGST +
-        deliveryGST +
-        handlingGST
+      deliveryGST +
+      handlingGST
     );
 
     // ========================================================
@@ -498,9 +470,9 @@ exports.recalculateOrderEntry = async (req, res) => {
     const finalTaxableAmount =
       round2(
         totalTaxableAmount +
-          freightCharges +
-          deliveryCharges +
-          handlingCharges
+        freightCharges +
+        deliveryCharges +
+        handlingCharges
       );
 
     // ========================================================
@@ -509,23 +481,23 @@ exports.recalculateOrderEntry = async (req, res) => {
 
     const finalCGST = round2(
       totalItemCGST +
-        chargeCGST
+      chargeCGST
     );
 
     const finalSGST = round2(
       totalItemSGST +
-        chargeSGST
+      chargeSGST
     );
 
     const finalIGST = round2(
       totalItemIGST +
-        chargeIGST
+      chargeIGST
     );
 
     const finalGST = round2(
       finalCGST +
-        finalSGST +
-        finalIGST
+      finalSGST +
+      finalIGST
     );
 
     // ========================================================
@@ -534,7 +506,7 @@ exports.recalculateOrderEntry = async (req, res) => {
 
     const invoiceAmount = round2(
       finalTaxableAmount +
-        finalGST
+      finalGST
     );
 
     // ========================================================
@@ -557,8 +529,8 @@ exports.recalculateOrderEntry = async (req, res) => {
 
     const finalNetAmount = round2(
       invoiceAmount +
-        roundOffAmount -
-        cashDiscount
+      roundOffAmount -
+      cashDiscount
     );
 
     // ========================================================
@@ -679,7 +651,7 @@ exports.recalculateOrderEntry = async (req, res) => {
             calculated,
             difference: round2(
               num(stored) -
-                calculated
+              calculated
             ),
           });
         }
@@ -694,7 +666,7 @@ exports.recalculateOrderEntry = async (req, res) => {
     // ========================================================
 
     if (!hasMismatch) {
-       
+
 
       return res.status(200).json({
         success: true,
@@ -774,7 +746,7 @@ exports.recalculateOrderEntry = async (req, res) => {
       new Date();
 
     await orderEntry.save();
-   
+
 
     await orderEntry.save();
 

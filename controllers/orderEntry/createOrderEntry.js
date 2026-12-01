@@ -110,7 +110,7 @@ const createOrderEntry = asyncHandler(async (req, res) => {
     // req.body anymore — they are always recomputed server-side below,
     // both per line item and at the order header level.
 
-
+console.log("createOrderEntry request body:", req.body);
     const distributorId = req.user.id;
 
     // Validate distributor — populate stateId so we can determine
